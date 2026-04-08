@@ -1,0 +1,72 @@
+
+cap = cv2.VideoCapture(0)
+
+inicio = time.perf_counter()   # inicia cronómetro
+
+# criar ficheiro CSV
+file = open("agachamento1.csv", "w", newline="")
+writer = csv.writer(file)
+
+# cabeçalho
+writer.writerow(["parte do corpo", "x", "y", "z", "tempo"])
+
+## Setup mediapipe instance
+with mp_pose.Pose(min_detection_confidence=0.5, min_tracking_confidence=0.5) as pose:
+    while cap.isOpened():
+        ret, frame = cap.read()
+
+        # Recolor image to RGB
+        image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        image.flags.writeable = False
+
+        # Make detection
+        results = pose.process(image)
+
+        # Recolor back to BGR
+        image.flags.writeable = True
+        image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+
+        try:
+            landmarks = results.pose_landmarks.landmark
+
+            # Cronómetro
+            decorrido = time.perf_counter() - inicio
+            segundos = int(decorrido)
+            milisegundos = int((decorrido - segundos) * 1000)
+
+            tempo = segundos + milisegundos/1000
+
+            # Coordenadas
+            LEFT_Shoulder = landmarks[mp_pose.PoseLandmark.LEFT_SHOULDER.value]
+            cord = [LEFT_Shoulder.x, LEFT_Shoulder.y, LEFT_Shoulder.z]
+
+            # Print
+            print(f"Coordenadas: {cord}  Tempo: {segundos}:{milisegundos:03d}")
+
+            # Guardar no CSV
+            writer.writerow([
+                "ombro_esquerdo",
+                LEFT_Shoulder.x,
+                LEFT_Shoulder.y,
+                LEFT_Shoulder.z,
+                tempo
+            ])
+
+        except:
+            pass
+
+        # Render detections
+        mp_drawing.draw_landmarks(
+            image,
+            results.pose_landmarks,
+            mp_pose.POSE_CONNECTIONS
+        )
+
+        cv2.imshow('Mediapipe Feed', image)
+
+        if cv2.waitKey(10) & 0xFF == ord('q'):
+            break
+
+cap.release()
+file.close()
+cv2.destroyAllWindows()
